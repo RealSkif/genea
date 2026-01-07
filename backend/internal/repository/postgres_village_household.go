@@ -119,7 +119,13 @@ func NewPostgresHouseholdRepository(db *sql.DB) *PostgresHouseholdRepository {
 }
 
 func (r *PostgresHouseholdRepository) GetAll(ctx context.Context) ([]domain.Household, error) {
-	rows, err := r.db.QueryContext(ctx, "SELECT id, number, village_id, created_at, updated_at FROM households")
+	query := `
+		SELECT h.id, h.number, h.village_id, v.name as village_name, h.created_at, h.updated_at 
+		FROM households h
+		LEFT JOIN villages v ON h.village_id = v.id
+		ORDER BY v.name, h.number
+	`
+	rows, err := r.db.QueryContext(ctx, query)
 	if err != nil {
 		return nil, err
 	}
@@ -128,8 +134,12 @@ func (r *PostgresHouseholdRepository) GetAll(ctx context.Context) ([]domain.Hous
 	var households []domain.Household
 	for rows.Next() {
 		var h domain.Household
-		if err := rows.Scan(&h.ID, &h.Number, &h.VillageID, &h.CreatedAt, &h.UpdatedAt); err != nil {
+		var villageName sql.NullString
+		if err := rows.Scan(&h.ID, &h.Number, &h.VillageID, &villageName, &h.CreatedAt, &h.UpdatedAt); err != nil {
 			return nil, err
+		}
+		if villageName.Valid {
+			h.VillageName = villageName.String
 		}
 		households = append(households, h)
 	}
@@ -137,7 +147,14 @@ func (r *PostgresHouseholdRepository) GetAll(ctx context.Context) ([]domain.Hous
 }
 
 func (r *PostgresHouseholdRepository) GetByVillageID(ctx context.Context, villageID uuid.UUID) ([]domain.Household, error) {
-    rows, err := r.db.QueryContext(ctx, "SELECT id, number, village_id, created_at, updated_at FROM households WHERE village_id = $1", villageID)
+    query := `
+		SELECT h.id, h.number, h.village_id, v.name as village_name, h.created_at, h.updated_at 
+		FROM households h
+		LEFT JOIN villages v ON h.village_id = v.id
+		WHERE h.village_id = $1
+		ORDER BY h.number
+	`
+    rows, err := r.db.QueryContext(ctx, query, villageID)
     if err != nil {
         return nil, err
     }
@@ -146,8 +163,12 @@ func (r *PostgresHouseholdRepository) GetByVillageID(ctx context.Context, villag
     var households []domain.Household
     for rows.Next() {
         var h domain.Household
-        if err := rows.Scan(&h.ID, &h.Number, &h.VillageID, &h.CreatedAt, &h.UpdatedAt); err != nil {
+        var villageName sql.NullString
+        if err := rows.Scan(&h.ID, &h.Number, &h.VillageID, &villageName, &h.CreatedAt, &h.UpdatedAt); err != nil {
             return nil, err
+        }
+        if villageName.Valid {
+            h.VillageName = villageName.String
         }
         households = append(households, h)
     }
@@ -156,10 +177,20 @@ func (r *PostgresHouseholdRepository) GetByVillageID(ctx context.Context, villag
 
 func (r *PostgresHouseholdRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Household, error) {
 	var h domain.Household
-	err := r.db.QueryRowContext(ctx, "SELECT id, number, village_id, created_at, updated_at FROM households WHERE id = $1", id).
-		Scan(&h.ID, &h.Number, &h.VillageID, &h.CreatedAt, &h.UpdatedAt)
+	var villageName sql.NullString
+	query := `
+		SELECT h.id, h.number, h.village_id, v.name as village_name, h.created_at, h.updated_at 
+		FROM households h
+		LEFT JOIN villages v ON h.village_id = v.id
+		WHERE h.id = $1
+	`
+	err := r.db.QueryRowContext(ctx, query, id).
+		Scan(&h.ID, &h.Number, &h.VillageID, &villageName, &h.CreatedAt, &h.UpdatedAt)
 	if err != nil {
 		return nil, err
+	}
+	if villageName.Valid {
+		h.VillageName = villageName.String
 	}
 	return &h, nil
 }

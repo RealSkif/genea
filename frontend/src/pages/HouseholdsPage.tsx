@@ -1,13 +1,27 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getHouseholds } from '../api';
+import { getHouseholds, createHousehold } from '../api';
 import type { Household } from '../types';
-import { Plus, Eye } from 'lucide-react';
+import { Plus, Eye, Building, Home } from 'lucide-react';
+import Modal from '../components/Modal';
+import HouseholdForm from '../components/HouseholdForm';
 
 const HouseholdsPage = () => {
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const queryClient = useQueryClient();
+    
     const { data: households, isLoading, error } = useQuery({
         queryKey: ['households'],
         queryFn: getHouseholds
+    });
+
+    const createMutation = useMutation({
+        mutationFn: createHousehold,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['households'] });
+            setIsModalOpen(false);
+        },
     });
 
     if (isLoading) return (
@@ -25,37 +39,66 @@ const HouseholdsPage = () => {
 
     return (
         <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Дворы</h1>
-                <button className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow-sm transition-colors duration-200 flex items-center gap-2">
-                    <Plus size={20} />
-                    <span>Добавить двор</span>
+            <div className="flex justify-between items-center mb-6">
+                <div>
+                    <h1 className="text-3xl font-medium text-gray-900 mb-1">Дворы</h1>
+                    <p className="text-sm text-gray-500">Список дворов по поселениям</p>
+                </div>
+                <button 
+                    onClick={() => setIsModalOpen(true)}
+                    className="mdc-button mdc-button-contained flex items-center gap-2"
+                >
+                    <Plus size={18} />
+                    <span>Добавить</span>
                 </button>
             </div>
 
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <Modal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                title="Добавить двор"
+            >
+                <HouseholdForm
+                    onSubmit={createMutation.mutateAsync}
+                    onCancel={() => setIsModalOpen(false)}
+                />
+            </Modal>
+
+            <div className="mdc-card overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-gray-50">
+                        <thead className="bg-surface-variant">
                             <tr>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Номер двора</th>
-                                <th className="px-6 py-3 text-left text-xs font-semibold text-gray-500 uppercase tracking-wider">Создано</th>
-                                <th className="px-6 py-3 text-right text-xs font-semibold text-gray-500 uppercase tracking-wider">Действия</th>
+                                <th className="px-6 py-4 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Номер двора</th>
+                                <th className="px-6 py-4 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Поселение</th>
+                                <th className="px-6 py-4 text-right text-xs font-medium text-gray-600 uppercase tracking-wider">Действия</th>
                             </tr>
                         </thead>
-                        <tbody className="bg-white divide-y divide-gray-200">
+                        <tbody className="bg-white divide-y divide-gray-100">
                             {households?.map((household: Household) => (
                                 <tr key={household.id} className="hover:bg-gray-50 transition-colors duration-150">
                                     <td className="px-6 py-4 whitespace-nowrap">
-                                        <div className="text-sm font-medium text-gray-900">Двор № {household.number}</div>
-                                    </td>
-                                    <td className="px-6 py-4 whitespace-nowrap">
-                                        <div className="text-sm text-gray-500">
-                                            {new Date(household.created_at).toLocaleDateString('ru-RU')}
+                                        <div className="flex items-center gap-2">
+                                            <div className="p-1.5 bg-secondary-50 rounded">
+                                                <Building className="text-secondary-600" size={16} />
+                                            </div>
+                                            <span className="text-sm font-medium text-gray-900">Двор № {household.number}</span>
                                         </div>
                                     </td>
-                                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                        <Link to={`/households/${household.id}`} className="text-blue-600 hover:text-blue-900 inline-flex items-center gap-1">
+                                    <td className="px-6 py-4 whitespace-nowrap">
+                                        {household.village_name ? (
+                                            <Link 
+                                                to={`/villages/${household.village_id}`}
+                                                className="text-sm text-primary-600 hover:text-primary-700 hover:underline font-medium"
+                                            >
+                                                {household.village_name}
+                                            </Link>
+                                        ) : (
+                                            <div className="text-sm text-gray-400">Не указано</div>
+                                        )}
+                                    </td>
+                                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                                        <Link to={`/households/${household.id}`} className="mdc-button-text text-sm inline-flex items-center gap-1">
                                             <Eye size={16} />
                                             Подробнее
                                         </Link>

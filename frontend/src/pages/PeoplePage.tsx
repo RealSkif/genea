@@ -1,13 +1,27 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getPeople } from '../api';
+import { getPeople, createPerson } from '../api';
 import type { Person } from '../types';
-import { Plus, Eye } from 'lucide-react';
+import { Plus, Eye, Users } from 'lucide-react';
+import Modal from '../components/Modal';
+import PersonForm from '../components/PersonForm';
 
 const PeoplePage = () => {
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const queryClient = useQueryClient();
+    
     const { data: people, isLoading, error } = useQuery({
         queryKey: ['people'],
         queryFn: getPeople
+    });
+
+    const createMutation = useMutation({
+        mutationFn: createPerson,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['people'] });
+            setIsModalOpen(false);
+        },
     });
 
     if (isLoading) return (
@@ -25,40 +39,65 @@ const PeoplePage = () => {
 
     return (
         <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Люди</h1>
-                <button className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow-sm transition-colors duration-200 flex items-center gap-2">
-                    <Plus size={20} />
-                    <span>Добавить человека</span>
+            <div className="flex justify-between items-center mb-6">
+                <div>
+                    <h1 className="text-3xl font-medium text-gray-900 mb-1">Люди</h1>
+                    <p className="text-sm text-gray-500">Реестр людей в архиве</p>
+                </div>
+                <button 
+                    onClick={() => setIsModalOpen(true)}
+                    className="mdc-button mdc-button-contained flex items-center gap-2"
+                >
+                    <Plus size={18} />
+                    <span>Добавить</span>
                 </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <Modal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                title="Добавить человека"
+            >
+                <PersonForm
+                    onSubmit={createMutation.mutateAsync}
+                    onCancel={() => setIsModalOpen(false)}
+                />
+            </Modal>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {people?.map((person: Person) => (
-                    <div key={person.id} className="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200 border border-gray-100 overflow-hidden">
-                        <div className="p-6 space-y-4">
-                            <div>
-                                <h3 className="text-lg font-semibold text-gray-900 leading-snug">
-                                    {person.last_name} {person.first_name}
-                                </h3>
-                                {person.middle_name && (
-                                    <p className="text-sm text-gray-600 mt-1">{person.middle_name}</p>
-                                )}
+                    <div key={person.id} className="mdc-card p-5 group cursor-pointer">
+                        <Link to={`/people/${person.id}`} className="block">
+                            <div className="flex items-start gap-3 mb-4">
+                                <div className="p-2.5 bg-accent-50 rounded-lg group-hover:bg-accent-100 transition-colors">
+                                    <Users className="text-accent-600" size={20} />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                    <h3 className="text-lg font-medium text-gray-900 leading-tight mb-1 group-hover:text-primary-700 transition-colors">
+                                        {person.last_name} {person.first_name}
+                                    </h3>
+                                    {person.middle_name && (
+                                        <p className="text-sm text-gray-600 mb-2">{person.middle_name}</p>
+                                    )}
+                                    <div className="flex items-center gap-3 text-xs text-gray-500">
+                                        {person.birth_year && (
+                                            <span className="mdc-chip bg-gray-100 text-gray-700">
+                                                р. {person.birth_year}
+                                            </span>
+                                        )}
+                                        {person.gender && (
+                                            <span className="mdc-chip bg-secondary-100 text-secondary-700">
+                                                {person.gender === 'male' ? 'М' : 'Ж'}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
                             </div>
-
-                            <div className="flex items-center gap-4 text-sm text-gray-500">
-                                {person.birth_year && <span>р. {person.birth_year}</span>}
-                                {person.gender && <span>•</span>}
-                                {person.gender && <span>{person.gender === 'male' ? 'М' : 'Ж'}</span>}
+                            <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+                                <span className="text-xs text-gray-500">Подробнее</span>
+                                <Eye size={16} className="text-primary-500 group-hover:text-primary-700 transition-colors" />
                             </div>
-
-                            <div className="pt-4 border-t border-gray-50">
-                                <Link to={`/people/${person.id}`} className="text-blue-600 hover:text-blue-800 font-medium hover:underline inline-flex items-center gap-1">
-                                    <Eye size={14} />
-                                    Подробнее
-                                </Link>
-                            </div>
-                        </div>
+                        </Link>
                     </div>
                 ))}
             </div>

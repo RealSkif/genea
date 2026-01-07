@@ -28,6 +28,7 @@ type Household struct {
 	ID          uuid.UUID `json:"id" db:"id"`
 	Number      string    `json:"number" db:"number"`
 	VillageID   uuid.UUID `json:"village_id" db:"village_id"`
+	VillageName string    `json:"village_name" db:"village_name"`
 	CreatedAt   time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
 }

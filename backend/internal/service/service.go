@@ -44,6 +44,14 @@ func (s *Service) CreateVillage(ctx context.Context, village domain.Village) err
 	return s.villageRepo.Create(ctx, &village)
 }
 
+func (s *Service) UpdateVillage(ctx context.Context, village domain.Village) error {
+	return s.villageRepo.Update(ctx, &village)
+}
+
+func (s *Service) DeleteVillage(ctx context.Context, id uuid.UUID) error {
+	return s.villageRepo.Delete(ctx, id)
+}
+
 // Household Methods
 func (s *Service) GetHouseholds(ctx context.Context) ([]domain.Household, error) {
 	return s.householdRepo.GetAll(ctx)
@@ -58,7 +66,25 @@ func (s *Service) GetHouseholdByID(ctx context.Context, id uuid.UUID) (*domain.H
 }
 
 func (s *Service) CreateHousehold(ctx context.Context, household domain.Household) error {
+	// Validate that village exists
+	_, err := s.villageRepo.GetByID(ctx, household.VillageID)
+	if err != nil {
+		return err
+	}
 	return s.householdRepo.Create(ctx, &household)
+}
+
+func (s *Service) UpdateHousehold(ctx context.Context, household domain.Household) error {
+	// Validate that village exists
+	_, err := s.villageRepo.GetByID(ctx, household.VillageID)
+	if err != nil {
+		return err
+	}
+	return s.householdRepo.Update(ctx, &household)
+}
+
+func (s *Service) DeleteHousehold(ctx context.Context, id uuid.UUID) error {
+	return s.householdRepo.Delete(ctx, id)
 }
 
 // Document Methods
@@ -80,6 +106,14 @@ func (s *Service) GetDocumentByID(ctx context.Context, id uuid.UUID) (*domain.Do
 
 func (s *Service) CreateDocument(ctx context.Context, document domain.Document) error {
 	return s.documentRepo.Create(ctx, &document)
+}
+
+func (s *Service) UpdateDocument(ctx context.Context, document domain.Document) error {
+	return s.documentRepo.Update(ctx, &document)
+}
+
+func (s *Service) DeleteDocument(ctx context.Context, id uuid.UUID) error {
+	return s.documentRepo.Delete(ctx, id)
 }
 
 // Person Methods
@@ -104,5 +138,41 @@ func (s *Service) GetPersonByID(ctx context.Context, id uuid.UUID) (*domain.Pers
 }
 
 func (s *Service) CreatePerson(ctx context.Context, person domain.Person) error {
+	// Validate mother_id if provided
+	if person.MotherID != nil {
+		_, err := s.personRepo.GetByID(ctx, *person.MotherID)
+		if err != nil {
+			return err
+		}
+	}
+	// Validate father_id if provided
+	if person.FatherID != nil {
+		_, err := s.personRepo.GetByID(ctx, *person.FatherID)
+		if err != nil {
+			return err
+		}
+	}
 	return s.personRepo.Create(ctx, &person)
+}
+
+func (s *Service) UpdatePerson(ctx context.Context, person domain.Person) error {
+	// Validate mother_id if provided
+	if person.MotherID != nil {
+		_, err := s.personRepo.GetByID(ctx, *person.MotherID)
+		if err != nil {
+			return err
+		}
+	}
+	// Validate father_id if provided
+	if person.FatherID != nil {
+		_, err := s.personRepo.GetByID(ctx, *person.FatherID)
+		if err != nil {
+			return err
+		}
+	}
+	return s.personRepo.Update(ctx, &person)
+}
+
+func (s *Service) DeletePerson(ctx context.Context, id uuid.UUID) error {
+	return s.personRepo.Delete(ctx, id)
 }

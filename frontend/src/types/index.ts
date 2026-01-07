@@ -11,6 +11,7 @@ export interface Household {
     id: string;
     number: string;
     village_id: string;
+    village_name?: string;
     created_at: string;
     updated_at: string;
 }

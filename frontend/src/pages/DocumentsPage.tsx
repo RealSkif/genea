@@ -1,13 +1,27 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getDocuments } from '../api';
+import { getDocuments, createDocument } from '../api';
 import type { GenealogyDocument } from '../types';
 import { Plus, Eye } from 'lucide-react';
+import Modal from '../components/Modal';
+import DocumentForm from '../components/DocumentForm';
 
 const DocumentsPage = () => {
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const queryClient = useQueryClient();
+    
     const { data: documents, isLoading, error } = useQuery({
         queryKey: ['documents'],
         queryFn: getDocuments
+    });
+
+    const createMutation = useMutation({
+        mutationFn: createDocument,
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['documents'] });
+            setIsModalOpen(false);
+        },
     });
 
     if (isLoading) return (
@@ -25,40 +39,62 @@ const DocumentsPage = () => {
 
     return (
         <div className="space-y-6">
-            <div className="flex justify-between items-center">
-                <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Документы</h1>
-                <button className="bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg shadow-sm transition-colors duration-200 flex items-center gap-2">
-                    <Plus size={20} />
-                    <span>Добавить документ</span>
+            <div className="flex justify-between items-center mb-6">
+                <div>
+                    <h1 className="text-3xl font-medium text-gray-900 mb-1">Документы</h1>
+                    <p className="text-sm text-gray-500">Архивные документы и записи</p>
+                </div>
+                <button 
+                    onClick={() => setIsModalOpen(true)}
+                    className="mdc-button mdc-button-contained flex items-center gap-2"
+                >
+                    <Plus size={18} />
+                    <span>Добавить</span>
                 </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <Modal
+                isOpen={isModalOpen}
+                onClose={() => setIsModalOpen(false)}
+                title="Добавить документ"
+            >
+                <DocumentForm
+                    onSubmit={createMutation.mutateAsync}
+                    onCancel={() => setIsModalOpen(false)}
+                />
+            </Modal>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {documents?.map((doc: GenealogyDocument) => (
-                    <div key={doc.id} className="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow duration-200 border border-gray-100 overflow-hidden">
-                        <div className="p-6 space-y-4">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <h3 className="text-lg font-semibold text-gray-900 leading-snug">{doc.title}</h3>
-                                    <p className="text-sm text-blue-600 font-medium mt-1">{doc.type}</p>
+                    <div key={doc.id} className="mdc-card p-5 group cursor-pointer">
+                        <Link to={`/documents/${doc.id}`} className="block">
+                            <div className="flex items-start justify-between mb-3">
+                                <div className="flex-1 min-w-0">
+                                    <h3 className="text-lg font-medium text-gray-900 leading-tight mb-2 group-hover:text-primary-700 transition-colors line-clamp-2">
+                                        {doc.title}
+                                    </h3>
+                                    <span className="mdc-chip text-xs">
+                                        {doc.type}
+                                    </span>
                                 </div>
-                                <span className="bg-gray-100 text-gray-600 text-xs px-2.5 py-1 rounded-full font-medium">
-                                    {doc.date ? new Date(doc.date).getFullYear() : 'N/A'}
-                                </span>
+                                {doc.date && (
+                                    <span className="ml-2 text-xs font-medium text-secondary-600 bg-secondary-50 px-2 py-1 rounded">
+                                        {new Date(doc.date).getFullYear()}
+                                    </span>
+                                )}
                             </div>
 
-                            <p className="text-gray-600 text-sm line-clamp-3">
+                            <p className="text-sm text-gray-600 line-clamp-2 mb-4">
                                 {doc.description || 'Описание отсутствует.'}
                             </p>
 
-                            <div className="pt-4 border-t border-gray-50 flex justify-between items-center text-sm text-gray-500">
-                                <span>{doc.date ? new Date(doc.date).toLocaleDateString('ru-RU') : 'Дата не указана'}</span>
-                                <Link to={`/documents/${doc.id}`} className="text-blue-600 hover:text-blue-800 font-medium hover:underline inline-flex items-center gap-1">
-                                    <Eye size={14} />
-                                    Подробнее
-                                </Link>
+                            <div className="flex items-center justify-between pt-3 border-t border-gray-100">
+                                <span className="text-xs text-gray-500">
+                                    {doc.date ? new Date(doc.date).toLocaleDateString('ru-RU') : 'Дата не указана'}
+                                </span>
+                                <Eye size={16} className="text-primary-500 group-hover:text-primary-700 transition-colors" />
                             </div>
-                        </div>
+                        </Link>
                     </div>
                 ))}
             </div>
