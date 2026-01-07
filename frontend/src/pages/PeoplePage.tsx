@@ -1,20 +1,88 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getPeople, createPerson } from '../api';
-import type { Person } from '../types';
-import { Plus, Eye, Users } from 'lucide-react';
+import { getPeople, createPerson, importPeople } from '../api';
+import type { Person, PaginatedResponse } from '../types';
+import { Plus, Eye, Users, Upload } from 'lucide-react';
 import Modal from '../components/Modal';
 import PersonForm from '../components/PersonForm';
+import Pagination from '../components/Pagination';
+import FilterSortBar from '../components/FilterSortBar';
+import type { FilterConfig, SortOption } from '../components/FilterSortBar';
+import ImportModal from '../components/ImportModal';
 
 const PeoplePage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [page, setPage] = useState(1);
+    const [pageSize, setPageSize] = useState(20);
+    const [filters, setFilters] = useState<Record<string, string>>({});
+    const [sortField, setSortField] = useState('last_name');
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
     const queryClient = useQueryClient();
+
+    const filterConfig: FilterConfig = {
+        first_name: {
+            type: 'text',
+            label: 'Имя',
+            placeholder: 'Поиск по имени...',
+        },
+        last_name: {
+            type: 'text',
+            label: 'Фамилия',
+            placeholder: 'Поиск по фамилии...',
+        },
+        gender: {
+            type: 'select',
+            label: 'Пол',
+            options: [
+                { value: 'male', label: 'Мужской' },
+                { value: 'female', label: 'Женский' },
+            ],
+        },
+        birth_year_from: {
+            type: 'number',
+            label: 'Год рождения от',
+            placeholder: '1850',
+        },
+        birth_year_to: {
+            type: 'number',
+            label: 'Год рождения до',
+            placeholder: '1900',
+        },
+    };
+
+    const sortOptions: SortOption[] = [
+        { field: 'last_name', label: 'Фамилия' },
+        { field: 'first_name', label: 'Имя' },
+        { field: 'birth_year', label: 'Год рождения' },
+        { field: 'created_at', label: 'Дата создания' },
+    ];
+
+    const queryParams = useMemo(() => {
+        const params = new URLSearchParams();
+        if (filters.first_name) params.append('first_name', filters.first_name);
+        if (filters.last_name) params.append('last_name', filters.last_name);
+        if (filters.gender) params.append('gender', filters.gender);
+        if (filters.birth_year_from) params.append('birth_year_from', filters.birth_year_from);
+        if (filters.birth_year_to) params.append('birth_year_to', filters.birth_year_to);
+        if (sortField) params.append('sort_by', sortField);
+        if (sortOrder) params.append('sort_order', sortOrder);
+        return params.toString();
+    }, [filters, sortField, sortOrder]);
+
+    // Use filters if any are set, otherwise use pagination
+    const hasFilters = Object.keys(filters).length > 0 || sortField !== 'last_name' || sortOrder !== 'asc';
     
-    const { data: people, isLoading, error } = useQuery({
-        queryKey: ['people'],
-        queryFn: getPeople
+    const { data: response, isLoading, error } = useQuery({
+        queryKey: hasFilters ? ['people', queryParams] : ['people', page, pageSize],
+        queryFn: () => hasFilters ? getPeople(undefined, undefined, queryParams) : getPeople(page, pageSize),
+        keepPreviousData: true, // Keep previous data while loading new filtered results
     });
+
+    // Handle both paginated and non-paginated responses
+    const people = (response as PaginatedResponse<Person>)?.data || (response as Person[]) || [];
+    const pagination = (response as PaginatedResponse<Person>);
 
     const createMutation = useMutation({
         mutationFn: createPerson,
@@ -44,13 +112,22 @@ const PeoplePage = () => {
                     <h1 className="text-3xl font-medium text-gray-900 mb-1">Люди</h1>
                     <p className="text-sm text-gray-500">Реестр людей в архиве</p>
                 </div>
-                <button 
-                    onClick={() => setIsModalOpen(true)}
-                    className="mdc-button mdc-button-contained flex items-center gap-2"
-                >
-                    <Plus size={18} />
-                    <span>Добавить</span>
-                </button>
+                <div className="flex gap-2">
+                    <button 
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="mdc-button mdc-button-outlined flex items-center gap-2"
+                    >
+                        <Upload size={18} />
+                        <span>Импорт</span>
+                    </button>
+                    <button 
+                        onClick={() => setIsModalOpen(true)}
+                        className="mdc-button mdc-button-contained flex items-center gap-2"
+                    >
+                        <Plus size={18} />
+                        <span>Добавить</span>
+                    </button>
+                </div>
             </div>
 
             <Modal
@@ -63,6 +140,18 @@ const PeoplePage = () => {
                     onCancel={() => setIsModalOpen(false)}
                 />
             </Modal>
+
+            <FilterSortBar
+                filters={filterConfig}
+                sortOptions={sortOptions}
+                onFilterChange={setFilters}
+                onSortChange={(field, order) => {
+                    setSortField(field);
+                    setSortOrder(order);
+                }}
+                defaultSortField="last_name"
+                defaultSortOrder="asc"
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {people?.map((person: Person) => (
@@ -107,6 +196,34 @@ const PeoplePage = () => {
                     <p className="text-gray-500 text-lg">Люди не найдены.</p>
                 </div>
             )}
+
+            {!hasFilters && pagination && pagination.total_pages > 0 && (
+                <Pagination
+                    currentPage={page}
+                    totalPages={pagination.total_pages}
+                    pageSize={pageSize}
+                    total={pagination.total}
+                    onPageChange={(newPage) => {
+                        setPage(newPage);
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
+                    onPageSizeChange={(newPageSize) => {
+                        setPageSize(newPageSize);
+                        setPage(1);
+                    }}
+                />
+            )}
+
+            <ImportModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                onImport={async (file) => {
+                    const result = await importPeople(file);
+                    queryClient.invalidateQueries({ queryKey: ['people'] });
+                    return result;
+                }}
+                title="Импорт людей из CSV"
+            />
         </div>
     );
 };

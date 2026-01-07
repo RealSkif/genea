@@ -14,9 +14,11 @@ type UserRepository interface {
 
 type VillageRepository interface {
 	GetAll(ctx context.Context) ([]domain.Village, error)
+	GetAllFiltered(ctx context.Context, filter domain.VillageFilter, sort domain.SortOptions) ([]domain.Village, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Village, error)
 	GetByDocumentID(ctx context.Context, documentID uuid.UUID) ([]domain.Village, error)
 	GetByPersonID(ctx context.Context, personID uuid.UUID) ([]domain.Village, error)
+	SearchVillages(ctx context.Context, query string, limit int) ([]domain.Village, error)
 	Create(ctx context.Context, village *domain.Village) error
 	Update(ctx context.Context, village *domain.Village) error
 	Delete(ctx context.Context, id uuid.UUID) error
@@ -24,6 +26,7 @@ type VillageRepository interface {
 
 type HouseholdRepository interface {
 	GetAll(ctx context.Context) ([]domain.Household, error)
+	GetAllFiltered(ctx context.Context, filter domain.HouseholdFilter, sort domain.SortOptions) ([]domain.Household, error)
 	GetByVillageID(ctx context.Context, villageID uuid.UUID) ([]domain.Household, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Household, error)
 	Create(ctx context.Context, household *domain.Household) error
@@ -33,6 +36,7 @@ type HouseholdRepository interface {
 
 type DocumentRepository interface {
 	GetAll(ctx context.Context) ([]domain.Document, error)
+	GetAllFiltered(ctx context.Context, filter domain.DocumentFilter, sort domain.SortOptions) ([]domain.Document, error)
 	GetByVillageID(ctx context.Context, villageID uuid.UUID) ([]domain.Document, error)
 	GetByPersonID(ctx context.Context, personID uuid.UUID) ([]domain.Document, error)
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Document, error)
@@ -41,8 +45,15 @@ type DocumentRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 }
 
+type DocumentTypeRepository interface {
+	GetAll(ctx context.Context) ([]domain.DocumentType, error)
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.DocumentType, error)
+}
+
 type PersonRepository interface {
 	GetAll(ctx context.Context) ([]domain.Person, error)
+	GetAllPaginated(ctx context.Context, limit, offset int) ([]domain.Person, int, error)
+	GetAllFiltered(ctx context.Context, filter domain.PersonFilter, sort domain.SortOptions) ([]domain.Person, error)
 	GetByVillageID(ctx context.Context, villageID uuid.UUID) ([]domain.Person, error)
 	GetByHouseholdID(ctx context.Context, householdID uuid.UUID) ([]domain.Person, error)
 	GetByDocumentID(ctx context.Context, documentID uuid.UUID) ([]domain.Person, error)
@@ -84,4 +95,7 @@ type GenealogyService interface {
 	GetPeopleByDocumentID(ctx context.Context, documentID uuid.UUID) ([]domain.Person, error)
 	GetPersonByID(ctx context.Context, id uuid.UUID) (*domain.Person, error)
 	CreatePerson(ctx context.Context, person domain.Person) error
+	
+	// Document Types
+	GetDocumentTypes(ctx context.Context) ([]domain.DocumentType, error)
 }

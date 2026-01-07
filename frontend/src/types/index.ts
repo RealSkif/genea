@@ -38,3 +38,19 @@ export interface Person {
     created_at: string;
     updated_at: string;
 }
+
+export interface DocumentType {
+    id: string;
+    name: string;
+    description?: string;
+    created_at: string;
+    updated_at: string;
+}
+
+export interface PaginatedResponse<T> {
+    data: T[];
+    total: number;
+    page: number;
+    page_size: number;
+    total_pages: number;
+}

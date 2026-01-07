@@ -30,12 +30,14 @@ func main() {
 	householdRepo := repository.NewPostgresHouseholdRepository(db)
 	documentRepo := repository.NewPostgresDocumentRepository(db)
 	personRepo := repository.NewPostgresPersonRepository(db)
+	documentTypeRepo := repository.NewPostgresDocumentTypeRepository(db)
 
 	// Init Service
-	svc := service.NewService(villageRepo, householdRepo, documentRepo, personRepo)
+	svc := service.NewService(villageRepo, householdRepo, documentRepo, personRepo, documentTypeRepo)
+	importSvc := service.NewImportService(villageRepo, householdRepo, documentRepo, personRepo)
 
 	// Init Handler
-	h := handler.NewHandler(svc)
+	h := handler.NewHandler(svc, importSvc)
 
 	// Init Router
 	router := gin.Default()

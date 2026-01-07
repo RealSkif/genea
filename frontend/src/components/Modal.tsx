@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 interface ModalProps {
     isOpen: boolean;
@@ -18,11 +18,11 @@ const Modal = ({ isOpen, onClose, title, children }: ModalProps) => {
             style={{ animation: 'fadeIn 0.2s ease-out' }}
         >
             <div 
-                className="bg-white rounded-lg shadow-xl-elevation max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
+                className="bg-white rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
                 onClick={(e) => e.stopPropagation()}
                 style={{ animation: 'slideUp 0.3s ease-out' }}
             >
-                <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-surface-variant">
+                <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gray-50">
                     <h2 className="text-xl font-medium text-gray-900">{title}</h2>
                     <button
                         onClick={onClose}

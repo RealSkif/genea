@@ -1,19 +1,54 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getVillages, createVillage } from '../api';
 import type { Village } from '../types';
-import { Plus, Eye, Home } from 'lucide-react';
+import { Plus, Eye, Home, Upload } from 'lucide-react';
 import Modal from '../components/Modal';
 import VillageForm from '../components/VillageForm';
+import FilterSortBar from '../components/FilterSortBar';
+import type { FilterConfig, SortOption } from '../components/FilterSortBar';
+import ImportModal from '../components/ImportModal';
+import { importVillages } from '../api';
 
 const VillagesPage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [filters, setFilters] = useState<Record<string, string>>({});
+    const [sortField, setSortField] = useState('name');
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
     const queryClient = useQueryClient();
+
+    const filterConfig: FilterConfig = {
+        name: {
+            type: 'text',
+            label: 'Название',
+            placeholder: 'Поиск по названию...',
+        },
+        has_coordinates: {
+            type: 'boolean',
+            label: 'С координатами',
+        },
+    };
+
+    const sortOptions: SortOption[] = [
+        { field: 'name', label: 'Название' },
+        { field: 'created_at', label: 'Дата создания' },
+    ];
+
+    const queryParams = useMemo(() => {
+        const params = new URLSearchParams();
+        if (filters.name) params.append('name', filters.name);
+        if (filters.has_coordinates) params.append('has_coordinates', filters.has_coordinates);
+        if (sortField) params.append('sort_by', sortField);
+        if (sortOrder) params.append('sort_order', sortOrder);
+        return params.toString();
+    }, [filters, sortField, sortOrder]);
     
     const { data: villages, isLoading, error } = useQuery({
-        queryKey: ['villages'],
-        queryFn: getVillages
+        queryKey: ['villages', queryParams],
+        queryFn: () => getVillages(queryParams),
+        keepPreviousData: true, // Keep previous data while loading new filtered results
     });
 
     const createMutation = useMutation({
@@ -44,13 +79,22 @@ const VillagesPage = () => {
                     <h1 className="text-3xl font-medium text-gray-900 mb-1">Поселения</h1>
                     <p className="text-sm text-gray-500">Управление поселениями в архиве</p>
                 </div>
-                <button 
-                    onClick={() => setIsModalOpen(true)}
-                    className="mdc-button mdc-button-contained flex items-center gap-2"
-                >
-                    <Plus size={18} />
-                    <span>Добавить</span>
-                </button>
+                <div className="flex gap-2">
+                    <button 
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="mdc-button mdc-button-outlined flex items-center gap-2"
+                    >
+                        <Upload size={18} />
+                        <span>Импорт</span>
+                    </button>
+                    <button 
+                        onClick={() => setIsModalOpen(true)}
+                        className="mdc-button mdc-button-contained flex items-center gap-2"
+                    >
+                        <Plus size={18} />
+                        <span>Добавить</span>
+                    </button>
+                </div>
             </div>
 
             <Modal
@@ -63,6 +107,18 @@ const VillagesPage = () => {
                     onCancel={() => setIsModalOpen(false)}
                 />
             </Modal>
+
+            <FilterSortBar
+                filters={filterConfig}
+                sortOptions={sortOptions}
+                onFilterChange={setFilters}
+                onSortChange={(field, order) => {
+                    setSortField(field);
+                    setSortOrder(order);
+                }}
+                defaultSortField="name"
+                defaultSortOrder="asc"
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {villages?.map((village: Village) => (
@@ -99,6 +155,17 @@ const VillagesPage = () => {
                     <p className="text-gray-500 text-lg">Поселения не найдены.</p>
                 </div>
             )}
+
+            <ImportModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                onImport={async (file) => {
+                    const result = await importVillages(file);
+                    queryClient.invalidateQueries({ queryKey: ['villages'] });
+                    return result;
+                }}
+                title="Импорт поселений из CSV"
+            />
         </div>
     );
 };

@@ -5,23 +5,25 @@ import { Home, Users, FileText, Building2, Archive } from 'lucide-react';
 
 const Overview = () => {
     const { data: villages, isLoading: villagesLoading } = useQuery({
-        queryKey: ['villages'],
-        queryFn: getVillages
+        queryKey: ['villages', 'overview'], // Unique key to avoid conflicts with filtered queries
+        queryFn: () => getVillages(),
+        staleTime: 5 * 60 * 1000, // 5 minutes - don't refetch too often
+        refetchOnWindowFocus: false,
     });
     
     const { data: households } = useQuery({
         queryKey: ['households'],
-        queryFn: getHouseholds
+        queryFn: () => getHouseholds()
     });
     
     const { data: people } = useQuery({
         queryKey: ['people'],
-        queryFn: getPeople
+        queryFn: () => getPeople()
     });
     
     const { data: documents } = useQuery({
         queryKey: ['documents'],
-        queryFn: getDocuments
+        queryFn: () => getDocuments()
     });
 
     if (villagesLoading) return (

@@ -1,19 +1,64 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { getHouseholds, createHousehold } from '../api';
-import type { Household } from '../types';
-import { Plus, Eye, Building, Home } from 'lucide-react';
+import { getHouseholds, createHousehold, getVillages } from '../api';
+import type { Household, Village } from '../types';
+import { Plus, Eye, Building, Upload } from 'lucide-react';
 import Modal from '../components/Modal';
 import HouseholdForm from '../components/HouseholdForm';
+import FilterSortBar from '../components/FilterSortBar';
+import type { FilterConfig, SortOption } from '../components/FilterSortBar';
+import ImportModal from '../components/ImportModal';
+import { importHouseholds } from '../api';
 
 const HouseholdsPage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [filters, setFilters] = useState<Record<string, string>>({});
+    const [sortField, setSortField] = useState('village_name');
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
     const queryClient = useQueryClient();
+
+    const { data: villages } = useQuery({
+        queryKey: ['villages'],
+        queryFn: () => getVillages()
+    });
+
+    const filterConfig: FilterConfig = {
+        number: {
+            type: 'text',
+            label: 'Номер двора',
+            placeholder: 'Поиск по номеру...',
+        },
+        village_id: {
+            type: 'select',
+            label: 'Поселение',
+            options: (villages || []).map((v: Village) => ({
+                value: v.id,
+                label: v.name,
+            })) || [],
+        },
+    };
+
+    const sortOptions: SortOption[] = [
+        { field: 'number', label: 'Номер двора' },
+        { field: 'village_name', label: 'Поселение' },
+        { field: 'created_at', label: 'Дата создания' },
+    ];
+
+    const queryParams = useMemo(() => {
+        const params = new URLSearchParams();
+        if (filters.number) params.append('number', filters.number);
+        if (filters.village_id) params.append('village_id', filters.village_id);
+        if (sortField) params.append('sort_by', sortField);
+        if (sortOrder) params.append('sort_order', sortOrder);
+        return params.toString();
+    }, [filters, sortField, sortOrder]);
     
     const { data: households, isLoading, error } = useQuery({
-        queryKey: ['households'],
-        queryFn: getHouseholds
+        queryKey: ['households', queryParams],
+        queryFn: () => getHouseholds(queryParams),
+        keepPreviousData: true, // Keep previous data while loading new filtered results
     });
 
     const createMutation = useMutation({
@@ -44,13 +89,22 @@ const HouseholdsPage = () => {
                     <h1 className="text-3xl font-medium text-gray-900 mb-1">Дворы</h1>
                     <p className="text-sm text-gray-500">Список дворов по поселениям</p>
                 </div>
-                <button 
-                    onClick={() => setIsModalOpen(true)}
-                    className="mdc-button mdc-button-contained flex items-center gap-2"
-                >
-                    <Plus size={18} />
-                    <span>Добавить</span>
-                </button>
+                <div className="flex gap-2">
+                    <button 
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="mdc-button mdc-button-outlined flex items-center gap-2"
+                    >
+                        <Upload size={18} />
+                        <span>Импорт</span>
+                    </button>
+                    <button 
+                        onClick={() => setIsModalOpen(true)}
+                        className="mdc-button mdc-button-contained flex items-center gap-2"
+                    >
+                        <Plus size={18} />
+                        <span>Добавить</span>
+                    </button>
+                </div>
             </div>
 
             <Modal
@@ -59,15 +113,29 @@ const HouseholdsPage = () => {
                 title="Добавить двор"
             >
                 <HouseholdForm
-                    onSubmit={createMutation.mutateAsync}
+                    onSubmit={async (data) => {
+                        await createMutation.mutateAsync(data);
+                    }}
                     onCancel={() => setIsModalOpen(false)}
                 />
             </Modal>
 
+            <FilterSortBar
+                filters={filterConfig}
+                sortOptions={sortOptions}
+                onFilterChange={setFilters}
+                onSortChange={(field, order) => {
+                    setSortField(field);
+                    setSortOrder(order);
+                }}
+                defaultSortField="village_name"
+                defaultSortOrder="asc"
+            />
+
             <div className="mdc-card overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-gray-200">
-                        <thead className="bg-surface-variant">
+                        <thead className="bg-gray-50">
                             <tr>
                                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Номер двора</th>
                                 <th className="px-6 py-4 text-left text-xs font-medium text-gray-600 uppercase tracking-wider">Поселение</th>
@@ -115,6 +183,17 @@ const HouseholdsPage = () => {
                     <p className="text-gray-500 text-lg">Дворы не найдены.</p>
                 </div>
             )}
+
+            <ImportModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                onImport={async (file: File) => {
+                    const result = await importHouseholds(file);
+                    queryClient.invalidateQueries({ queryKey: ['households'] });
+                    return result;
+                }}
+                title="Импорт дворов из CSV"
+            />
         </div>
     );
 };

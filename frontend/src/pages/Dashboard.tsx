@@ -1,4 +1,3 @@
-import React from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { LayoutDashboard, Home, FileText, Users, Building, BookOpen } from 'lucide-react';
 
@@ -14,9 +13,9 @@ const Dashboard = () => {
     ];
 
     return (
-        <div className="flex h-screen bg-background">
+        <div className="flex h-screen bg-neutral-100">
             {/* Sidebar - Material Design Navigation Drawer */}
-            <div className="w-64 bg-white shadow-xl-elevation border-r border-gray-200 flex flex-col">
+            <div className="w-64 bg-white shadow-lg border-r border-gray-200 flex flex-col">
                 {/* Header */}
                 <div className="p-6 border-b border-gray-200">
                     <div className="flex items-center gap-3">
@@ -60,13 +59,13 @@ const Dashboard = () => {
                 {/* Footer */}
                 <div className="p-4 border-t border-gray-200">
                     <p className="text-xs text-gray-500 text-center">
-                        © 2024 Генеалогический архив
+                        © 2026 Генеалогический архив
                     </p>
                 </div>
             </div>
 
             {/* Main Content */}
-            <div className="flex-1 overflow-auto bg-surface">
+            <div className="flex-1 overflow-auto bg-neutral-50">
                 <div className="p-6 max-w-7xl mx-auto">
                     <Outlet />
                 </div>

@@ -3,6 +3,8 @@ package repository
 import (
 	"context"
 	"database/sql"
+	"fmt"
+	"strings"
 	"genealogy/internal/domain"
 	"github.com/google/uuid"
 )
@@ -17,6 +19,66 @@ func NewPostgresVillageRepository(db *sql.DB) *PostgresVillageRepository {
 
 func (r *PostgresVillageRepository) GetAll(ctx context.Context) ([]domain.Village, error) {
 	rows, err := r.db.QueryContext(ctx, "SELECT id, name, latitude, longitude, created_at, updated_at FROM villages")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var villages []domain.Village
+	for rows.Next() {
+		var v domain.Village
+		if err := rows.Scan(&v.ID, &v.Name, &v.Latitude, &v.Longitude, &v.CreatedAt, &v.UpdatedAt); err != nil {
+			return nil, err
+		}
+		villages = append(villages, v)
+	}
+	return villages, nil
+}
+
+func (r *PostgresVillageRepository) GetAllFiltered(ctx context.Context, filter domain.VillageFilter, sort domain.SortOptions) ([]domain.Village, error) {
+	query := "SELECT id, name, latitude, longitude, created_at, updated_at FROM villages WHERE 1=1"
+	args := []interface{}{}
+	argIndex := 1
+
+	if filter.Name != nil && *filter.Name != "" {
+		query += " AND name ILIKE $" + fmt.Sprintf("%d", argIndex)
+		args = append(args, "%"+*filter.Name+"%")
+		argIndex++
+	}
+
+	if filter.HasCoordinates != nil {
+		if *filter.HasCoordinates {
+			query += " AND latitude IS NOT NULL AND longitude IS NOT NULL"
+		} else {
+			query += " AND (latitude IS NULL OR longitude IS NULL)"
+		}
+	}
+
+	// Default sort
+	if sort.Field == "" {
+		sort.Field = "name"
+	}
+	if sort.Order == "" {
+		sort.Order = "asc"
+	}
+
+	// Validate sort field
+	allowedFields := map[string]bool{
+		"name":       true,
+		"created_at": true,
+		"updated_at": true,
+	}
+	if !allowedFields[sort.Field] {
+		sort.Field = "name"
+	}
+
+	if sort.Order != "asc" && sort.Order != "desc" {
+		sort.Order = "asc"
+	}
+
+	query += " ORDER BY " + sort.Field + " " + strings.ToUpper(sort.Order)
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -108,6 +170,43 @@ func (r *PostgresVillageRepository) Delete(ctx context.Context, id uuid.UUID) er
 	return err
 }
 
+func (r *PostgresVillageRepository) SearchVillages(ctx context.Context, query string, limit int) ([]domain.Village, error) {
+	if limit <= 0 {
+		limit = 10
+	}
+	if limit > 50 {
+		limit = 50
+	}
+	
+	// Use ILIKE for case-insensitive pattern matching
+	// Order by exact match first, then partial matches
+	sqlQuery := `
+		SELECT id, name, latitude, longitude, created_at, updated_at 
+		FROM villages 
+		WHERE name ILIKE '%' || $1 || '%'
+		ORDER BY 
+			CASE WHEN name ILIKE $1 THEN 1 ELSE 2 END,
+			name
+		LIMIT $2
+	`
+	
+	rows, err := r.db.QueryContext(ctx, sqlQuery, query, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var villages []domain.Village
+	for rows.Next() {
+		var v domain.Village
+		if err := rows.Scan(&v.ID, &v.Name, &v.Latitude, &v.Longitude, &v.CreatedAt, &v.UpdatedAt); err != nil {
+			return nil, err
+		}
+		villages = append(villages, v)
+	}
+	return villages, nil
+}
+
 // Household Repository
 
 type PostgresHouseholdRepository struct {
@@ -126,6 +225,75 @@ func (r *PostgresHouseholdRepository) GetAll(ctx context.Context) ([]domain.Hous
 		ORDER BY v.name, h.number
 	`
 	rows, err := r.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var households []domain.Household
+	for rows.Next() {
+		var h domain.Household
+		var villageName sql.NullString
+		if err := rows.Scan(&h.ID, &h.Number, &h.VillageID, &villageName, &h.CreatedAt, &h.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if villageName.Valid {
+			h.VillageName = villageName.String
+		}
+		households = append(households, h)
+	}
+	return households, nil
+}
+
+func (r *PostgresHouseholdRepository) GetAllFiltered(ctx context.Context, filter domain.HouseholdFilter, sort domain.SortOptions) ([]domain.Household, error) {
+	query := `
+		SELECT h.id, h.number, h.village_id, v.name as village_name, h.created_at, h.updated_at 
+		FROM households h
+		LEFT JOIN villages v ON h.village_id = v.id
+		WHERE 1=1
+	`
+	args := []interface{}{}
+	argIndex := 1
+
+	if filter.Number != nil && *filter.Number != "" {
+		query += " AND h.number ILIKE $" + fmt.Sprintf("%d", argIndex)
+		args = append(args, "%"+*filter.Number+"%")
+		argIndex++
+	}
+
+	if filter.VillageID != nil {
+		query += " AND h.village_id = $" + fmt.Sprintf("%d", argIndex)
+		args = append(args, *filter.VillageID)
+		argIndex++
+	}
+
+	// Default sort
+	if sort.Field == "" {
+		sort.Field = "v.name"
+	}
+	if sort.Order == "" {
+		sort.Order = "asc"
+	}
+
+	// Validate sort field
+	allowedFields := map[string]bool{
+		"h.number":     true,
+		"v.name":       true,
+		"village_name": true,
+		"h.created_at": true,
+		"h.updated_at": true,
+	}
+	if !allowedFields[sort.Field] {
+		sort.Field = "v.name"
+	}
+
+	if sort.Order != "asc" && sort.Order != "desc" {
+		sort.Order = "asc"
+	}
+
+	query += " ORDER BY " + sort.Field + " " + strings.ToUpper(sort.Order)
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

@@ -10,7 +10,8 @@ interface PersonFormProps {
 }
 
 const PersonForm = ({ person, onSubmit, onCancel }: PersonFormProps) => {
-    const { data: people } = useQuery({ queryKey: ['people'], queryFn: getPeople });
+    const { data: peopleData } = useQuery({ queryKey: ['people'], queryFn: () => getPeople() });
+    const people = Array.isArray(peopleData) ? peopleData : [];
     
     const [formData, setFormData] = useState({
         first_name: person?.first_name || '',
@@ -133,7 +134,7 @@ const PersonForm = ({ person, onSubmit, onCancel }: PersonFormProps) => {
                         className="mdc-input"
                     >
                         <option value="">Не указана</option>
-                        {people?.filter((p: Person) => p.gender === 'female' || !p.gender).map((p: Person) => (
+                        {(people || []).filter((p: Person) => p.gender === 'female' || !p.gender).map((p: Person) => (
                             <option key={p.id} value={p.id}>
                                 {p.last_name} {p.first_name} {p.middle_name || ''}
                             </option>
@@ -150,7 +151,7 @@ const PersonForm = ({ person, onSubmit, onCancel }: PersonFormProps) => {
                         className="mdc-input"
                     >
                         <option value="">Не указан</option>
-                        {people?.filter((p: Person) => p.gender === 'male' || !p.gender).map((p: Person) => (
+                        {(people || []).filter((p: Person) => p.gender === 'male' || !p.gender).map((p: Person) => (
                             <option key={p.id} value={p.id}>
                                 {p.last_name} {p.first_name} {p.middle_name || ''}
                             </option>

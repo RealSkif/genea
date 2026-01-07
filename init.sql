@@ -30,6 +30,15 @@ CREATE TABLE households (
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Document Types
+CREATE TABLE document_types (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    name VARCHAR(100) UNIQUE NOT NULL,
+    description TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Documents
 CREATE TABLE documents (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -138,6 +147,17 @@ UNION ALL SELECT '1', id FROM villages WHERE name = 'Полевое'
 UNION ALL SELECT '1', id FROM villages WHERE name = 'Речное'
 UNION ALL SELECT '1', id FROM villages WHERE name = 'Горное'
 UNION ALL SELECT '1', id FROM villages WHERE name = 'Степное';
+
+-- Document Types (Russian)
+INSERT INTO document_types (name, description) VALUES 
+('Перепись', 'Материалы всеобщих переписей населения'),
+('Метрическая книга', 'Записи о рождениях, браках и смертях'),
+('Ревизская сказка', 'Списки податного населения'),
+('Исповедальная ведомость', 'Списки прихожан церкви'),
+('Посемейный список', 'Посемейные списки крестьян'),
+('Ревизские сказки', 'Документы ревизий населения'),
+('Исповедные росписи', 'Списки исповедовавшихся прихожан'),
+('Клировые ведомости', 'Сведения о церковных приходах');
 
 -- 5 Documents (Russian)
 INSERT INTO documents (title, type, date, description) VALUES 

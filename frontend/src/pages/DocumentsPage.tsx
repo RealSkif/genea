@@ -1,19 +1,66 @@
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { getDocuments, createDocument } from '../api';
 import type { GenealogyDocument } from '../types';
-import { Plus, Eye } from 'lucide-react';
+import { Plus, Eye, Upload } from 'lucide-react';
 import Modal from '../components/Modal';
 import DocumentForm from '../components/DocumentForm';
+import FilterSortBar from '../components/FilterSortBar';
+import type { FilterConfig, SortOption } from '../components/FilterSortBar';
+import ImportModal from '../components/ImportModal';
+import { importDocuments } from '../api';
 
 const DocumentsPage = () => {
     const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+    const [filters, setFilters] = useState<Record<string, string>>({});
+    const [sortField, setSortField] = useState('title');
+    const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
     const queryClient = useQueryClient();
+
+    const filterConfig: FilterConfig = {
+        title: {
+            type: 'text',
+            label: 'Название',
+            placeholder: 'Поиск по названию...',
+        },
+        type: {
+            type: 'text',
+            label: 'Тип',
+            placeholder: 'Тип документа...',
+        },
+        date_from: {
+            type: 'date',
+            label: 'Дата от',
+        },
+        date_to: {
+            type: 'date',
+            label: 'Дата до',
+        },
+    };
+
+    const sortOptions: SortOption[] = [
+        { field: 'title', label: 'Название' },
+        { field: 'date', label: 'Дата' },
+        { field: 'created_at', label: 'Дата создания' },
+    ];
+
+    const queryParams = useMemo(() => {
+        const params = new URLSearchParams();
+        if (filters.title) params.append('title', filters.title);
+        if (filters.type) params.append('type', filters.type);
+        if (filters.date_from) params.append('date_from', filters.date_from);
+        if (filters.date_to) params.append('date_to', filters.date_to);
+        if (sortField) params.append('sort_by', sortField);
+        if (sortOrder) params.append('sort_order', sortOrder);
+        return params.toString();
+    }, [filters, sortField, sortOrder]);
     
     const { data: documents, isLoading, error } = useQuery({
-        queryKey: ['documents'],
-        queryFn: getDocuments
+        queryKey: ['documents', queryParams],
+        queryFn: () => getDocuments(queryParams),
+        keepPreviousData: true, // Keep previous data while loading new filtered results
     });
 
     const createMutation = useMutation({
@@ -44,13 +91,22 @@ const DocumentsPage = () => {
                     <h1 className="text-3xl font-medium text-gray-900 mb-1">Документы</h1>
                     <p className="text-sm text-gray-500">Архивные документы и записи</p>
                 </div>
-                <button 
-                    onClick={() => setIsModalOpen(true)}
-                    className="mdc-button mdc-button-contained flex items-center gap-2"
-                >
-                    <Plus size={18} />
-                    <span>Добавить</span>
-                </button>
+                <div className="flex gap-2">
+                    <button 
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="mdc-button mdc-button-outlined flex items-center gap-2"
+                    >
+                        <Upload size={18} />
+                        <span>Импорт</span>
+                    </button>
+                    <button 
+                        onClick={() => setIsModalOpen(true)}
+                        className="mdc-button mdc-button-contained flex items-center gap-2"
+                    >
+                        <Plus size={18} />
+                        <span>Добавить</span>
+                    </button>
+                </div>
             </div>
 
             <Modal
@@ -59,10 +115,24 @@ const DocumentsPage = () => {
                 title="Добавить документ"
             >
                 <DocumentForm
-                    onSubmit={createMutation.mutateAsync}
+                    onSubmit={async (data) => {
+                        await createMutation.mutateAsync(data);
+                    }}
                     onCancel={() => setIsModalOpen(false)}
                 />
             </Modal>
+
+            <FilterSortBar
+                filters={filterConfig}
+                sortOptions={sortOptions}
+                onFilterChange={setFilters}
+                onSortChange={(field, order) => {
+                    setSortField(field);
+                    setSortOrder(order);
+                }}
+                defaultSortField="title"
+                defaultSortOrder="asc"
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {documents?.map((doc: GenealogyDocument) => (
@@ -104,6 +174,17 @@ const DocumentsPage = () => {
                     <p className="text-gray-500 text-lg">Документы не найдены.</p>
                 </div>
             )}
+
+            <ImportModal
+                isOpen={isImportModalOpen}
+                onClose={() => setIsImportModalOpen(false)}
+                onImport={async (file) => {
+                    const result = await importDocuments(file);
+                    queryClient.invalidateQueries({ queryKey: ['documents'] });
+                    return result;
+                }}
+                title="Импорт документов из CSV"
+            />
         </div>
     );
 };

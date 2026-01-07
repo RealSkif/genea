@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { getDocumentTypes } from '../api';
 import type { GenealogyDocument } from '../types';
 
 interface DocumentFormProps {
@@ -8,6 +10,11 @@ interface DocumentFormProps {
 }
 
 const DocumentForm = ({ document, onSubmit, onCancel }: DocumentFormProps) => {
+    const { data: documentTypes } = useQuery({
+        queryKey: ['document-types'],
+        queryFn: () => getDocumentTypes()
+    });
+    
     const [formData, setFormData] = useState({
         title: document?.title || '',
         type: document?.type || '',
@@ -63,14 +70,19 @@ const DocumentForm = ({ document, onSubmit, onCancel }: DocumentFormProps) => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                     Тип документа *
                 </label>
-                <input
-                    type="text"
+                <select
                     required
                     value={formData.type}
                     onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                     className="mdc-input"
-                    placeholder="Перепись, Метрическая книга, и т.д."
-                />
+                >
+                    <option value="">Выберите тип документа</option>
+                    {documentTypes?.map((dt) => (
+                        <option key={dt.id} value={dt.name}>
+                            {dt.name}
+                        </option>
+                    ))}
+                </select>
             </div>
 
             <div>

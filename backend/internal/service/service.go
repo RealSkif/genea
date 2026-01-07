@@ -8,24 +8,30 @@ import (
 )
 
 type Service struct {
-	villageRepo   port.VillageRepository
-	householdRepo port.HouseholdRepository
-	documentRepo  port.DocumentRepository
-	personRepo    port.PersonRepository
+	villageRepo        port.VillageRepository
+	householdRepo      port.HouseholdRepository
+	documentRepo       port.DocumentRepository
+	personRepo         port.PersonRepository
+	documentTypeRepo   port.DocumentTypeRepository
 }
 
-func NewService(v port.VillageRepository, h port.HouseholdRepository, d port.DocumentRepository, p port.PersonRepository) *Service {
+func NewService(v port.VillageRepository, h port.HouseholdRepository, d port.DocumentRepository, p port.PersonRepository, dt port.DocumentTypeRepository) *Service {
 	return &Service{
-		villageRepo:   v,
-		householdRepo: h,
-		documentRepo:  d,
-		personRepo:    p,
+		villageRepo:      v,
+		householdRepo:    h,
+		documentRepo:     d,
+		personRepo:       p,
+		documentTypeRepo: dt,
 	}
 }
 
 // Village Methods
 func (s *Service) GetVillages(ctx context.Context) ([]domain.Village, error) {
 	return s.villageRepo.GetAll(ctx)
+}
+
+func (s *Service) GetVillagesFiltered(ctx context.Context, filter domain.VillageFilter, sort domain.SortOptions) ([]domain.Village, error) {
+	return s.villageRepo.GetAllFiltered(ctx, filter, sort)
 }
 
 func (s *Service) GetVillageByID(ctx context.Context, id uuid.UUID) (*domain.Village, error) {
@@ -38,6 +44,10 @@ func (s *Service) GetVillagesByDocumentID(ctx context.Context, documentID uuid.U
 
 func (s *Service) GetVillagesByPersonID(ctx context.Context, personID uuid.UUID) ([]domain.Village, error) {
 	return s.villageRepo.GetByPersonID(ctx, personID)
+}
+
+func (s *Service) SearchVillages(ctx context.Context, query string, limit int) ([]domain.Village, error) {
+	return s.villageRepo.SearchVillages(ctx, query, limit)
 }
 
 func (s *Service) CreateVillage(ctx context.Context, village domain.Village) error {
@@ -55,6 +65,10 @@ func (s *Service) DeleteVillage(ctx context.Context, id uuid.UUID) error {
 // Household Methods
 func (s *Service) GetHouseholds(ctx context.Context) ([]domain.Household, error) {
 	return s.householdRepo.GetAll(ctx)
+}
+
+func (s *Service) GetHouseholdsFiltered(ctx context.Context, filter domain.HouseholdFilter, sort domain.SortOptions) ([]domain.Household, error) {
+	return s.householdRepo.GetAllFiltered(ctx, filter, sort)
 }
 
 func (s *Service) GetHouseholdsByVillageID(ctx context.Context, villageID uuid.UUID) ([]domain.Household, error) {
@@ -92,6 +106,10 @@ func (s *Service) GetDocuments(ctx context.Context) ([]domain.Document, error) {
 	return s.documentRepo.GetAll(ctx)
 }
 
+func (s *Service) GetDocumentsFiltered(ctx context.Context, filter domain.DocumentFilter, sort domain.SortOptions) ([]domain.Document, error) {
+	return s.documentRepo.GetAllFiltered(ctx, filter, sort)
+}
+
 func (s *Service) GetDocumentsByVillageID(ctx context.Context, villageID uuid.UUID) ([]domain.Document, error) {
 	return s.documentRepo.GetByVillageID(ctx, villageID)
 }
@@ -119,6 +137,14 @@ func (s *Service) DeleteDocument(ctx context.Context, id uuid.UUID) error {
 // Person Methods
 func (s *Service) GetPeople(ctx context.Context) ([]domain.Person, error) {
 	return s.personRepo.GetAll(ctx)
+}
+
+func (s *Service) GetPeoplePaginated(ctx context.Context, limit, offset int) ([]domain.Person, int, error) {
+	return s.personRepo.GetAllPaginated(ctx, limit, offset)
+}
+
+func (s *Service) GetPeopleFiltered(ctx context.Context, filter domain.PersonFilter, sort domain.SortOptions) ([]domain.Person, error) {
+	return s.personRepo.GetAllFiltered(ctx, filter, sort)
 }
 
 func (s *Service) GetPeopleByVillageID(ctx context.Context, villageID uuid.UUID) ([]domain.Person, error) {
@@ -175,4 +201,9 @@ func (s *Service) UpdatePerson(ctx context.Context, person domain.Person) error 
 
 func (s *Service) DeletePerson(ctx context.Context, id uuid.UUID) error {
 	return s.personRepo.Delete(ctx, id)
+}
+
+// Document Type Methods
+func (s *Service) GetDocumentTypes(ctx context.Context) ([]domain.DocumentType, error) {
+	return s.documentTypeRepo.GetAll(ctx)
 }

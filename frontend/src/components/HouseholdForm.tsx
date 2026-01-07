@@ -10,7 +10,7 @@ interface HouseholdFormProps {
 }
 
 const HouseholdForm = ({ household, onSubmit, onCancel }: HouseholdFormProps) => {
-    const { data: villages } = useQuery({ queryKey: ['villages'], queryFn: getVillages });
+    const { data: villages } = useQuery({ queryKey: ['villages'], queryFn: () => getVillages() });
     
     const [formData, setFormData] = useState({
         number: household?.number || '',
@@ -76,7 +76,7 @@ const HouseholdForm = ({ household, onSubmit, onCancel }: HouseholdFormProps) =>
                     className="mdc-input"
                 >
                     <option value="">Выберите поселение</option>
-                    {villages?.map((v: Village) => (
+                    {(villages || []).map((v: Village) => (
                         <option key={v.id} value={v.id}>
                             {v.name}
                         </option>
